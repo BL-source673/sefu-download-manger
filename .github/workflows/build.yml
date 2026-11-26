@@ -17,8 +17,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - run: gradle assembleDebug --no-daemon
+      - name: Build
         working-directory: MDMMobile
+        run: |
+          gradle assembleDebug --no-daemon --console=plain > ../build.log 2>&1 || FAILED=1
+          echo "===== ERRORS ====="
+          grep -E "^e: " ../build.log | head -40
+          grep -A12 "What went wrong" ../build.log | head -40
+          if [ -n "$FAILED" ]; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: MDMMobile-apk
