@@ -1,31 +1,16 @@
-name: Build APK
-on:
-  push:
-  workflow_dispatch:
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: unzip -q MDMMobile.zip
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Accept Android licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
       - name: Build
         working-directory: MDMMobile
         run: |
-          gradle assembleDebug --no-daemon --console=plain > ../build.log 2>&1 || FAILED=1
-          echo "===== ERRORS ====="
-          grep -E "^e: " ../build.log | head -40
-          grep -A12 "What went wrong" ../build.log | head -40
-          if [ -n "$FAILED" ]; then exit 1; fi
+          set +e
+          gradle assembleDebug --no-daemon --console=plain > ../build.log 2>&1
+          CODE=$?
+          if [ $CODE -ne 0 ]; then
+            MSG=$(grep -E "^e: |error:|Execution failed|What went wrong|Caused by" -A3 ../build.log | head -25 | tr '\n' ' ')
+            echo "::error title=Build error::$MSG"
+          fi
+          exit $CODE
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: MDMMobile-apk
-          path: MDMMobile/app/build/outputs/apk/debug/app-debug.apk
+          name: build-log
+          path: build.log
