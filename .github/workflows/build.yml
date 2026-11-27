@@ -1,16 +1,43 @@
-      - name: Build
-        working-directory: MDMMobile
-        run: |
-          set +e
-          gradle assembleDebug --no-daemon --console=plain > ../build.log 2>&1
-          CODE=$?
-          if [ $CODE -ne 0 ]; then
-            MSG=$(grep -E "^e: |error:|Execution failed|What went wrong|Caused by" -A3 ../build.log | head -25 | tr '\n' ' ')
-            echo "::error title=Build error::$MSG"
-          fi
-          exit $CODE
-      - uses: actions/upload-artifact@v4
-        if: always()
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q MDMMobile.zip
+      - uses: actions/setup-java@v4
         with:
-          name: build-log
-          path: build.log
+          distribution: temurin
+          java-version: '17'
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build
+        id: build
+        continue-on-error: true
+        working-directory: MDMMobile
+        run: gradle assembleDebug --no-daemon --console=plain > ../build.log 2>&1
+      - name: Save errors in the repo
+        if: steps.build.outcome == 'failure'
+        run: |
+          { echo "BUILD ERRORS"; grep -E "^e: |error:|Execution failed|What went wrong|Caused by" -A3 build.log | head -80; } > build-error.txt
+          git config user.name "build-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add build-error.txt
+          git commit -m "build error report [skip ci]"
+          git push
+      - name: Stop if the build failed
+        if: steps.build.outcome == 'failure'
+        run: exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MDMMobile-apk
+          path: MDMMobile/app/build/outputs/apk/debug/app-debug.apk
+
