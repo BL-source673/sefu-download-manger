@@ -1,12 +1,6 @@
 BUILD ERRORS
-e: file:///home/runner/work/sefu-download-manger/sefu-download-manger/MDMMobile/app/src/main/java/com/mdm/mobile/Engine.kt:580:14 Unresolved reference: dir
-e: file:///home/runner/work/sefu-download-manger/sefu-download-manger/MDMMobile/app/src/main/java/com/mdm/mobile/Engine.kt:580:41 Unresolved reference: it
-
-> Task :app:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796220706588.json
---
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
-
+Execution failed for task ':app:dataBindingMergeDependencyArtifactsDebug'.
+> Could not resolve all files for configuration ':app:debugCompileClasspath'.
+   > Could not find com.frostwire:jlibtorrent:1.2.19.0.
+     Required by:
