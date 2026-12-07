@@ -34,4 +34,4 @@ Execution failed for task ':app:dataBindingMergeDependencyArtifactsDebug'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 11s
+BUILD FAILED in 14s
