@@ -9,14 +9,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Unpack the newest zip in the repository
+      - name: Unpack the newest zip (by upload date)
         run: |
-          ZIP=$(ls -t *.zip 2>/dev/null | head -1)
-          echo "Using: $ZIP"
-          if [ -z "$ZIP" ]; then echo "No zip file found in the repository"; exit 1; fi
-          unzip -q -o "$ZIP"
-          ls
+          CODE=0
+          (
+            echo "Zip files in the repository:"; ls -la ./*.zip 2>&1
+            BEST=""; BESTT=0
+            for z in ./*.zip; do
+              [ -f "$z" ] || continue
+              z="${z#./}"
+              t=$(git log -1 --format=%ct -- "$z" 2>/dev/null); t=${t:-0}
+              echo "  $z  (committed at $t)"
+              if [ "$t" -ge "$BESTT" ]; then BESTT=$t; BEST="$z"; fi
+            done
+            echo "Using: $BEST"
+            if [ -z "$BEST" ]; then echo "No zip file found in the repository"; exit 1; fi
+            unzip -t "$BEST" > unzip-test.log 2>&1; echo "unzip -t exit code: $?"; tail -3 unzip-test.log
+            if ! unzip -q -o "$BEST"; then
+              echo "unzip failed, trying Python"
+              python3 -c "import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$BEST" || exit 1
+            fi
+            if [ ! -d MDMMobile ]; then echo "The zip does not contain a folder called MDMMobile"; ls; exit 1; fi
+            echo "Unpacked OK. Version inside:"; grep -m1 versionName MDMMobile/app/build.gradle.kts
+          ) > unpack.log 2>&1 || CODE=$?
+          cat unpack.log
+          exit $CODE
 
       - uses: actions/setup-java@v4
         with:
@@ -36,13 +56,11 @@ jobs:
         working-directory: MDMMobile
         run: gradle assembleDebug --no-daemon --console=plain > ../build.log 2>&1
 
-      - name: Write the error report into the repository
+      - name: Write the error report (file in the repository + run summary)
         if: always() && steps.build.outcome != 'success'
         run: |
           {
-            echo "ZIP USED: $(ls -t *.zip 2>/dev/null | head -1)"
-            echo "VERSION IN THE ZIP: $(grep -m1 versionName MDMMobile/app/build.gradle.kts 2>/dev/null)"
-            echo "FILES IN THE REPOSITORY ROOT:"; ls
+            echo "UNPACK STEP"; cat unpack.log 2>/dev/null
             echo
             echo "KOTLIN ERRORS"; grep -E "^e: " build.log 2>/dev/null | head -60
             echo
@@ -50,8 +68,9 @@ jobs:
             echo
             echo "WHAT WENT WRONG"; grep -A25 "What went wrong" build.log 2>/dev/null | head -90
             echo
-            echo "LAST 60 LINES OF THE LOG"; tail -60 build.log 2>/dev/null
+            echo "LAST 60 LINES OF THE BUILD LOG"; tail -60 build.log 2>/dev/null
           } > build-error.txt
+          { echo '```'; cat build-error.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           git config user.name "build-bot"
           git config user.email "bot@users.noreply.github.com"
           git add build-error.txt
@@ -66,4 +85,5 @@ jobs:
         with:
           name: MDMMobile-apk
           path: MDMMobile/app/build/outputs/apk/debug/app-debug.apk
+
 
